@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sample Mini | Crosshare crossword puzzle</title>
+<!-- A stand-in for the puzzle page, with an original sample puzzle. Only the parts tv.js reads. -->
+<button>0:01:24</button><div id="grid"></div><ol id="clues"></ol>
+<script>
+const rows = ['HEART', 'EMBER', 'ABUSE', 'RESIN', 'TREND'], shown = ['HEART', 'EMBER', 'A    ', 'R    ', 'T    '];
+const clues = { A: ['It skips a beat', 'Glowing bit of a campfire', 'Treat badly', 'Sticky stuff from a pine', 'What hashtags do'],
+  D: ['Card suit in red', 'Last light of a fire', 'Misuse', 'Violin bow need, in a way', 'Popular direction'] };
+rows.forEach((w, r) => [...w].forEach((_, c) => {
+  const cls = r === 2 && c === 1 ? 'cellContainerActive' : '';
+  grid.insertAdjacentHTML('beforeend', `<div class="${cls}"><div data-row="${r}" data-col="${c}"><div>${r === 0 ? c + 1 : c === 0 ? r + 5 : ''}</div><div><div>${shown[r][c].trim()}</div></div></div></div>`);
+}));
+for (const d of 'AD') clues[d].forEach((t, i) => {
+  const n = d === 'A' ? (i ? i + 5 : 1) : i + 1;
+  document.getElementById('clues').insertAdjacentHTML('beforeend', `<li data-active="${d === 'A' && i === 2}" data-cross="${d === 'D' && i === 1}" data-dim="${d === 'A' ? i < 2 : i === 0}"><div role="button"><div><div>${n}<span>${d}</span></div><div>${t}</div></div></div></li>`);
+});
+window.TVNative = { ready() {}, listen() {}, type() {}, today() {}, list() {}, exit() {} };
+</script>
+<script src="../assets/tv.js"></script>
