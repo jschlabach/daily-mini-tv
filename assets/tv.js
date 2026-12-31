@@ -101,7 +101,7 @@
     const days = $$('a[href*="/crosswords/"]').filter(a => /\d+\/\d+\/\d{4}/.test(a.textContent) && !seen.has(a.href) && seen.add(a.href)).map(a => {
       const [m, d, y] = a.textContent.match(/\d+\/\d+\/\d{4}/)[0].split('/').map(Number);
       return { y, m, d, id: idOf(a.href), path: new URL(a.href).pathname };
-    });
+    }).sort((a, b) => dayNum(b) - dayNum(a));
     const play = t => { localStorage.setItem(LAST, JSON.stringify({ id: t.id, y: t.y, m: t.m, d: t.d })); N.open(t.path); };
     const olderLink = $$('a[href*="/dailyminis/"]').find(a => /older/i.test(a.textContent));
     const older = olderLink && new URL(olderLink.href).pathname;
@@ -111,7 +111,8 @@
     } else if (location.hash === '#tv-today') play(days[0]);
     else if (location.hash === '#tv-prev') {
       // The newest unfinished mini from before the one opened last. Nothing left this month: look a month back.
-      const last = load(LAST), t = days.find(t => !finished.has(t.id) && (!last || dayNum(t) < dayNum(last)));
+      const last = load(LAST) || {}, from = last.y ? last : days.find(t => t.id === last.id);
+      const t = days.find(t => !finished.has(t.id) && (!from || dayNum(t) < dayNum(from)));
       if (t) play(t);
       else if (older) N.open(older + '#tv-prev');
       else { const f = el('div', 'full'); f.append(el('h1', '', 'All done!'), el('p', '', 'There are no older minis left to play.'), el('div', 'go', 'Press OK for today\'s mini')); view.append(f); N.ready(); }
@@ -159,7 +160,7 @@
 
   const last = load(LAST), opened = last && last.id === idOf(location.pathname) ? last : null;
   function previousDay() {
-    if (!opened) localStorage.removeItem(LAST);
+    if (!opened) localStorage.setItem(LAST, JSON.stringify({ id: idOf(location.pathname) })); // the list looks up its day
     N.open('/dailyminis' + (opened ? `/${opened.y}/${opened.m}` : '') + '#tv-prev');
   }
 
