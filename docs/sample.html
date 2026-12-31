@@ -15,6 +15,6 @@ for (const d of 'AD') clues[d].forEach((t, i) => {
   const n = d === 'A' ? (i ? i + 5 : 1) : i + 1;
   document.getElementById('clues').insertAdjacentHTML('beforeend', `<li data-active="${d === 'A' && i === 2}" data-cross="${d === 'D' && i === 1}" data-dim="${d === 'A' ? i < 2 : i === 0}"><div role="button"><div><div>${n}<span>${d}</span></div><div>${t}</div></div></div></li>`);
 });
-window.TVNative = { ready() {}, listen() {}, type() {}, today() {}, list() {}, exit() {} };
+window.TVNative = { ready() {}, listen() {}, type() {}, today() {}, list() {}, open() {}, exit() {} };
 </script>
 <script src="../assets/tv.js"></script>

@@ -43,7 +43,8 @@ import java.util.ArrayList;
 public class MainActivity extends Activity {
     private static final String TAG = "DailyMini";
     private static final String HOST = "crosshare.org";
-    private static final String HOME = "https://crosshare.org/dailyminis";
+    private static final String SITE = "https://crosshare.org";
+    private static final String HOME = SITE + "/dailyminis";
     private static final int REQ_AUDIO = 1;
     private static final int REQ_SPEECH = 2;
 
@@ -330,6 +331,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void type(String clue) { runOnUiThread(() -> openType(clue)); }
         @JavascriptInterface public void today() { runOnUiThread(MainActivity.this::loadToday); }
         @JavascriptInterface public void list() { runOnUiThread(() -> load(HOME + "#tv-list")); }
+        @JavascriptInterface public void open(String path) {
+            if (path.startsWith("/dailyminis") || path.startsWith("/crosswords/")) runOnUiThread(() -> load(SITE + path));
+        }
         @JavascriptInterface public void exit() { runOnUiThread(MainActivity.this::finish); }
     }
 

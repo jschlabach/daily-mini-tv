@@ -35,14 +35,33 @@
 #tv .full{position:absolute;inset:0;background:#0f1b2d;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6vh 10vw}
 #tv .full h1{font-size:8vh;margin:0 0 2vh;color:#fff}#tv .full p{font-size:4.2vh;margin:1vh 0;color:#c6d3e3}
 #tv .full .go{margin-top:4vh;background:#ffd54a;color:#111;font-weight:700;font-size:4.6vh;padding:2vh 3vw;border-radius:1.2vh}
+#tv .full .acts{display:flex;gap:2vw;margin-top:4vh}#tv .full .acts .go{margin:0}#tv .full .go.off{background:#1d3352;color:#fff}
 #tv .menu{position:absolute;inset:0;background:rgba(8,15,26,.88);display:flex;align-items:center;justify-content:center}
 #tv .box{background:#1d3352;border-radius:2vh;padding:3vh 2vw;width:46vw;max-height:88vh;overflow:hidden}
 #tv .box h2{margin:0 0 1.5vh 1vw;font-size:4.4vh;color:#fff}
 #tv .it{font-size:3.7vh;padding:1.1vh 1.2vw;border-radius:1vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#tv .it.on{background:#ffd54a;color:#111;font-weight:700}`;
+#tv .it.on{background:#ffd54a;color:#111;font-weight:700}
+#tv .it u{display:inline-block;width:2.6vw;text-decoration:none;font-weight:700;color:#7ddc9a}#tv .it.done{color:#8fa3bd}#tv .it.on,#tv .it.on u{color:#111}`;
   document.head.append(Object.assign(el('style'), { textContent: css }));
   const root = el('div'); root.id = 'tv'; document.body.append(root);
   const view = el('div'), over = el('div'), toast = el('div'); root.append(view, over, toast);
+
+  // ---- which minis are finished ----
+  // Crosshare keeps this device's plays in local storage; `f` is its own "finished" flag. We only read it.
+  const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  function finishedIds() {
+    const ids = new Set();
+    for (const k of Object.keys(localStorage)) {
+      if (!k.startsWith('plays/')) continue;
+      const plays = (load(k) || {}).data || {};
+      for (const id in plays) if (plays[id] && plays[id].f) ids.add(id);
+    }
+    return ids;
+  }
+  const idOf = u => (u.match(/\/crosswords\/([^/?#]+)/) || [])[1];
+  const LAST = 'tv-last'; // the mini opened last: { id, y, m, d }
+  const dayName = t => new Date(t.y, t.m - 1, t.d).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const dayNum = t => t.y * 10000 + t.m * 100 + t.d;
 
   // ---- messages ----
   let toastTimer;
@@ -59,8 +78,12 @@
   function closeMenu() { menu = null; over.replaceChildren(); }
   function drawMenu() {
     const m = el('div', 'menu'), b = el('div', 'box'); b.append(el('h2', '', menu.title));
-    const from = Math.max(0, Math.min(menu.sel - 4, menu.items.length - 9));
-    menu.items.slice(from, from + 9).forEach((it, i) => b.append(el('div', 'it' + (from + i === menu.sel ? ' on' : ''), it[0])));
+    const from = Math.max(0, Math.min(menu.sel - 4, menu.items.length - 10));
+    menu.items.slice(from, from + 10).forEach(([text, , done], i) => {
+      const x = el('div', 'it' + (done ? ' done' : '') + (from + i === menu.sel ? ' on' : ''));
+      if (done !== undefined) x.append(el('u', '', done ? '✓' : ''));
+      x.append(text); b.append(x);
+    });
     m.append(b); over.replaceChildren(m);
   }
   function menuKey(k) {
@@ -74,22 +97,28 @@
 
   // ---- list of minis ----
   if (location.pathname.startsWith('/dailyminis')) {
-    const seen = new Set();
-    const days = $$('a[href*="/crosswords/"]').filter(a => /\d+\/\d+\/\d{4}/.test(a.textContent) && !seen.has(a.href) && seen.add(a.href))
-      .map(a => [a.textContent.match(/\d+\/\d+\/\d{4}/)[0], a.href]);
-    const goto = u => { location.href = u; };
-    const older = $$('a[href*="/dailyminis/"]').find(a => /older/i.test(a.textContent));
+    const seen = new Set(), finished = finishedIds();
+    const days = $$('a[href*="/crosswords/"]').filter(a => /\d+\/\d+\/\d{4}/.test(a.textContent) && !seen.has(a.href) && seen.add(a.href)).map(a => {
+      const [m, d, y] = a.textContent.match(/\d+\/\d+\/\d{4}/)[0].split('/').map(Number);
+      return { y, m, d, id: idOf(a.href), path: new URL(a.href).pathname };
+    });
+    const play = t => { localStorage.setItem(LAST, JSON.stringify({ id: t.id, y: t.y, m: t.m, d: t.d })); N.open(t.path); };
+    const olderLink = $$('a[href*="/dailyminis/"]').find(a => /older/i.test(a.textContent));
+    const older = olderLink && new URL(olderLink.href).pathname;
     window.TV = { key: k => { if (menu) menuKey(k); else if (k === 'back') N.exit(); else if (k === 'ok') N.today(); }, text() {}, words() {}, voice() {}, partial() {} };
     if (!days.length) {
       const f = el('div', 'full'); f.append(el('h1', '', 'No mini found'), el('p', '', 'Crosshare may have changed its page. Press OK to try again.')); view.append(f); N.ready();
-    } else if (location.hash === '#tv-today') goto(days[0][1]);
-    else {
-      const items = days.map(([d, u]) => {
-        const [m, day, y] = d.split('/').map(Number);
-        return [new Date(y, m - 1, day).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), () => goto(u)];
-      });
-      if (older) items.push(['Older minis…', () => goto(older.href.split('#')[0] + '#tv-list')]);
-      openMenu('Pick a mini', items); menu.back = N.today.bind(N); N.ready();
+    } else if (location.hash === '#tv-today') play(days[0]);
+    else if (location.hash === '#tv-prev') {
+      // The newest unfinished mini from before the one opened last. Nothing left this month: look a month back.
+      const last = load(LAST), t = days.find(t => !finished.has(t.id) && (!last || dayNum(t) < dayNum(last)));
+      if (t) play(t);
+      else if (older) N.open(older + '#tv-prev');
+      else { const f = el('div', 'full'); f.append(el('h1', '', 'All done!'), el('p', '', 'There are no older minis left to play.'), el('div', 'go', 'Press OK for today\'s mini')); view.append(f); N.ready(); }
+    } else {
+      const items = days.map(t => [dayName(t), () => play(t), finished.has(t.id)]);
+      if (older) items.push(['Older minis…', () => N.open(older + '#tv-list'), false]);
+      openMenu('Pick a mini', items, Math.max(0, items.findIndex(i => !i[2]))); menu.back = N.today.bind(N); N.ready();
     }
     return;
   }
@@ -128,7 +157,13 @@
   // Crosshare inspects the event's target element, so the event has to start at an element, not at window.
   const press = (key, shiftKey = false) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }));
 
-  let author = '', solvedSeen = false;
+  const last = load(LAST), opened = last && last.id === idOf(location.pathname) ? last : null;
+  function previousDay() {
+    if (!opened) localStorage.removeItem(LAST);
+    N.open('/dailyminis' + (opened ? `/${opened.y}/${opened.m}` : '') + '#tv-prev');
+  }
+
+  let author = '', solvedSeen = false, winSel = 0;
   const title = document.title.split(' | ')[0];
   function phase() {
     const t = modalText();
@@ -140,22 +175,25 @@
     return document.querySelector('[data-row][data-col]') ? 'play' : 'loading';
   }
 
+  const WIN = [['Previous day', previousDay], ['See the grid', () => { solvedSeen = true; drawn = ''; draw(); }]];
+
   // ---- drawing ----
-  let last = '', readySent = false;
+  let drawn = '', readySent = false;
   function draw() {
     const ph = phase(), s = read();
     const by = modalText().replace(title, '').match(/\bBy\s+(?:guest constructor\s+)?(.+?)\s*(?:·|\bFollow|$)/m); if (by) author = by[1].trim();
     const clock = $$('button').map(b => b.textContent.trim()).find(t => /^\d*:?\d+:\d\d$/.test(t)) || '';
-    const sig = JSON.stringify([ph, author, clock, s.cells.map(c => [c.val, c.active, c.word, c.wrong]), s.clues.map(c => [c.on, c.cross, c.done, c.text])]);
-    if (sig === last) return; last = sig;
+    const sig = JSON.stringify([ph, winSel, author, clock, s.cells.map(c => [c.val, c.active, c.word, c.wrong]), s.clues.map(c => [c.on, c.cross, c.done, c.text])]);
+    if (sig === drawn) return; drawn = sig;
     if (ph === 'loading') return;
     if (!readySent) { readySent = true; N.ready(); }
     if (ph === 'begin' || ph === 'paused' || ph === 'wrong' || (ph === 'solved' && !solvedSeen)) {
-      const f = el('div', 'full'), line = (h, p, go) => f.append(el('h1', '', h), ...p.filter(Boolean).map(x => el('p', '', x)), el('div', 'go', go));
-      if (ph === 'begin') line(title, [author && 'By ' + author, 'Daily mini from crosshare.org'], 'Press OK to start');
+      const f = el('div', 'full'), line = (h, p, go) => f.append(el('h1', '', h), ...p.filter(Boolean).map(x => el('p', '', x)), go.append ? go : el('div', 'go', go));
+      if (ph === 'begin') line(title, [opened && dayName(opened), author && 'By ' + author, 'Daily mini from crosshare.org'], 'Press OK to start');
       if (ph === 'paused') line('Paused', [title], 'Press OK to keep playing');
       if (ph === 'wrong') line('Almost there!', ['The grid is full, but at least one letter is wrong.'], 'Press OK to keep trying');
-      if (ph === 'solved') { const m = modalText().match(/in\s+([\d:]+\S*(?:\s*\d+\s*\w+)*)/i); line('Solved!', [m ? 'Your time: ' + m[1] : '', title + (author ? ' by ' + author : '')], 'Press OK to see the grid'); }
+      if (ph === 'solved') { const acts = el('div', 'acts'); WIN.forEach(([t], i) => acts.append(el('div', 'go' + (i === winSel ? '' : ' off'), t)));
+        const m = modalText().match(/in\s+([\d:]+\S*(?:\s*\d+\s*\w+)*)/i); line('Solved!', [m ? 'Your time: ' + m[1] : '', title + (author ? ' by ' + author : '')], acts); }
       view.replaceChildren(f); return;
     }
     if (!s.cells.length) return;
@@ -236,6 +274,7 @@
       ['Erase this word', () => queue(async () => { const s = read(); if (!s.now || !s.at) return; undo = snapshot(s); await restore(undo, undo.cells.map(() => '')); })],
       ['Check this word', () => queue(() => viaMenu('Check', 'Check Word'))],
       ['Reveal this word', () => queue(() => viaMenu('Reveal', 'Reveal Word'))],
+      ['Previous day', previousDay],
       ['Today\'s mini', () => N.today()],
       ['Other days', () => N.list()],
       ['Exit', () => N.exit()],
@@ -253,7 +292,12 @@
       if (ph === 'begin') { if (k === 'ok') clickText('Begin Puzzle'); return; }
       if (ph === 'paused') { if (k === 'ok') clickText('Resume'); return; }
       if (ph === 'wrong') { if (k === 'ok') clickText('Keep Trying'); return; }
-      if (ph === 'solved') { if (k === 'ok') { solvedSeen = true; last = ''; draw(); } return; }
+      if (ph === 'solved') {
+        if (solvedSeen) return;
+        if (k === 'ok') WIN[winSel][1]();
+        else if (['left', 'right', 'up', 'down'].includes(k)) { winSel = 1 - winSel; draw(); }
+        return;
+      }
       if (k === 'ok' || k === 'mic') return N.listen();
       if (k === 'hold') return N.type(nowText());
       if (k === 'prev') return press('Tab', true);

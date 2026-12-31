@@ -23,8 +23,11 @@ Needs Android 8 or newer with Android System WebView. Tested on a Chromecast wit
 | Arrows | Move around the grid |
 | OK | Speak the answer |
 | Hold OK | Type with the on-screen keyboard |
-| Back | Menu: undo, erase, check or reveal a word, other days, exit |
+| Back | Menu: undo, erase, check or reveal a word, previous day, other days, exit |
 | Rewind / Fast forward | Previous / next clue, if your remote has them |
+
+**Previous day** opens the newest mini you have not finished from before the one on screen. It is also on the screen you
+see when you solve a puzzle. In **Other days**, finished minis have a ✓.
 
 ## Type from your phone with Home Assistant (optional)
 
